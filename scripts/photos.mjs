@@ -1,0 +1,10 @@
+// Site, sauna, repair and equipment photos from the company's own website.
+import sharp from 'sharp';import fs from 'node:fs';
+const R=process.argv[2]+'/img/assets/img/';fs.mkdirSync('public/img/s',{recursive:true});
+const m={steel:'IMG_20231010_124051.jpg',dig:'IMG_0958.jpg',pipe:'IMG_0960.jpg',tiling:'_MG_0953.jpg',vacuum:'IMG_20231125_154318.jpg',office:'about.jpg',talk:'12.jpg',talk2:'11.jpg',deck:'IMG-20231126-WA0099.jpg',pumproom:'projects/58/Sequence 01.00_00_16_27.Still004.webp',
+'sauna-1':'sauna/195067791_356164176129891_6305560562848917978_n.jpg','sauna-2':'sauna/195482645_356164126129896_1686384519251595988_n.jpg','sauna-3':'sauna/196738330_356164152796560_3108676480948926022_n.jpg','sauna-4':'sauna/194939994_356164196129889_4344596312149940367_n.jpg',
+'ba-1':'poolrep/240396913_415307600215548_774706135219623876_n.jpg','ba-2':'poolrep/240606021_415307633548878_1716698109955848692_n.jpg','ba-3':'poolrep/241262593_415307553548886_3364687674845231870_n.jpg','rep-1':'poolrep/IMG-20231125-WA0005.jpg','rep-2':'poolrep/IMG-20231125-WA0014.jpg','rep-3':'poolrep/IMG-20231125-WA0018.jpg',
+'brand-laswim':'brand/emux2.png','brand-astral':'brand/emux3.png','brand-minder':'brand/emux4.png'};
+const eq={pump4:'Emaux-Pump-EPH-A-LR.png',pump2:'supply-master-ghana-luckypro-centrifugal-pumps-luckypro-2-stage-centrifugal-pump-2hp-3hp-buy-tools-hardware-building-materials-30081706623110.webp',filter40:'v_series_top_mount_filter.png',filter32:'max_top_mount_filter.png',suction:'ww640-3487v.webp',cover:'Emaux-Pool-Fittings-EM2822AB.png',drain:'Main_Drain_Cover_Suits_Dega_Onga_White__86746.webp',vachead:'flexible-vacuum-head-500x500.webp',hose:'pole_and_hose-CE13-300x300.png'};
+await Promise.all([...Object.entries(m).map(([k,f])=>sharp(R+f).rotate().resize(1400,1400,{fit:'inside',withoutEnlargement:true}).webp({quality:76}).toFile(`public/img/s/${k}.webp`)),
+...Object.entries(eq).map(([k,f])=>sharp(R+'peoducts/'+f).trim().resize(520,520,{fit:'inside',withoutEnlargement:true}).webp({quality:84}).toFile(`public/img/s/eq-${k}.webp`))]);

@@ -1,0 +1,12 @@
+import type { Server } from 'node:http';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { app } from '../server/index.js';
+let s: Server, u = ''; beforeAll(async () => { s = await new Promise((ok) => { const x = app.listen(0, () => ok(x)); }); u = `http://localhost:${(s.address() as { port: number }).port}`; }); afterAll(() => void s.close());
+const post = (body: string, type = 'application/json') => fetch(u + '/api/enquiry', { method: 'POST', headers: { 'content-type': type }, body });
+test('serves the page with safe headers', async () => { const r = await fetch(u); expect(r.status).toBe(200); expect(r.headers.get('content-security-policy')).toContain("default-src 'self'"); expect(r.headers.get('x-powered-by')).toBeNull(); expect(await r.text()).toContain('Waterqo'); });
+test('lists the pools', async () => expect(await (await fetch(u + '/api/projects')).json()).toHaveLength(56));
+test('turns a link into a written design', async () => { const r = await (await fetch(u + '/api/design?kind=infinity&l=40&w=18&deep=6')).json(); expect(r.design.kind).toBe('infinity'); expect(r.similar).toHaveLength(3); });
+test('writes an enquiry', async () => { const r = await post(JSON.stringify({ name: 'Test', phone: '0712345678', topic: 'repair' })); expect(r.status).toBe(200); expect((await r.json()).text).toContain('Repair or renovate'); });
+test('explains a bad enquiry', async () => { const r = await post('{}'); expect(r.status).toBe(400); expect((await r.json()).errors.name).toMatch(/name/); });
+test('survives broken and huge requests', async () => { expect((await post('{oops')).status).toBe(400); expect((await post(JSON.stringify({ message: 'x'.repeat(50000) }))).status).toBe(413); expect((await post('hi', 'text/plain')).status).toBe(400); });
+test('unknown pages are 404, and files outside the site stay private', async () => { expect((await fetch(u + '/nope')).status).toBe(404); expect((await fetch(u + '/api/nope')).status).toBe(404); expect((await fetch(u + '/..%2fpackage.json')).status).toBeGreaterThanOrEqual(400); });
