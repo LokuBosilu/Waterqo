@@ -10,7 +10,11 @@ const sm = (a: number, b: number, x: number) => { const t = cl((x - a) / (b - a)
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export interface Tag { id: 'l' | 'w' | 'deep'; x: number; y: number; on: boolean }
 /** One place the camera stands: position, what it looks at, how far the pool is built, how late it is. */
-interface Shot { p: THREE.Vector3; t: THREE.Vector3; build: number; night: number; fov: number }
+interface Shot { p: THREE.Vector3; t: THREE.Vector3; build: number; night: number; fov: number; x?: number; y?: number }
+/** The part of the screen that no card covers, as shares of the width and height */
+export interface Room { l: number; t: number; r: number; b: number }
+/** Phones and upright tablets: where the camera stands for each building step, as turn and height in degrees */
+const PHONE_VIEW = [[-24, 36], [-20, 42], [-10, 46], [8, 45], [12, 42], [-16, 36], [-20, 15]] as const;
 
 export class World {
   private r: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(45, 1, 0.1, 900);
@@ -22,7 +26,7 @@ export class World {
   private ringM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, emissive: '#4fb9c6', emissiveIntensity: 0 }); private ring = new THREE.Group(); private ringV = V(); private ringOn = false;
   /** size being shown right now, easing towards the design */
   private now = { hw: 2.286, hl: 4.572, ds: 1.067, dd: 1.524, raise: 0, inf: 0, level: 0, spa: 0 }; private want = { ...this.now };
-  private design!: Design; private kind = ''; private timeline = 0; private cur = { build: 6, night: 1 }; private orbit = { a: 0.5, e: 0.42, d: 1, ta: 0.5, te: 0.42, td: 1 }; private eveningD = 0.0; private evening = 0; private lift = 0; private closing = false;
+  private design!: Design; private kind = ''; private timeline = 0; private cur = { build: 6, night: 1 }; private orbit = { a: 0.5, e: 0.42, d: 1, ta: 0.5, te: 0.42, td: 1 }; private eveningD = 0.0; private evening = 0; private lift = 0; private side = 0; private space: Room | null = null; private probe = new THREE.PerspectiveCamera(); private closing = false;
   private free = 0; private mouse = new THREE.Vector2(); private look = new THREE.Vector2(); private lastHit = V(0, 0, 99); private ray = new THREE.Raycaster();
   private running = false; private raf = 0; private last = 0; private scale: number; private slow = 0; private fast = 0; private frame = 0; private w = 1; private h = 1; private dirty = true; private barsAt = -1;
   onTags?: (t: Tag[]) => void; onFrame?: (ms: number) => void; ready: Promise<void>; calm: boolean; fps = 60;
@@ -162,7 +166,7 @@ export class World {
   /** 0 opening view, 1 to 7 the build, 8 design your own */
   private shots(): Shot[] {
     const { hw, hl, raise, dd } = this.now, asp = this.w / this.h, tall = asp < 0.85, far = tall ? 1.25 : 1; const s = (px: number, py: number, pz: number, tx: number, ty: number, tz: number, build: number, night: number, fov = 45): Shot => ({ p: V(px, py + raise * 0.8, pz), t: V(tx, ty + raise * 0.8, tz), build, night, fov: tall ? Math.min(66, fov * 1.32) : fov });
-    return [
+    const all = [
       s(-hw * 0.72, 1.32, hl + 3.3 * far, hw * (tall ? 0.35 : 0.42), tall ? 2.1 : 1.62, -hl, 6, 1, 50),
       s(-hw - 3.6, 5.6, hl + 6.6 * far, tall ? 0 : 1.0, 0.1, -0.6, 0, 0.0, 42),
       s(-hw - 1.6, 4.4, hl + 4.6 * far, tall ? 0 : 0.7, -0.6, -0.3, 1, 0, 45),
@@ -172,20 +176,32 @@ export class World {
       s(-hw - 1.0, 2.6, hl + 3.8 * far, tall ? 0.2 : 1.3, 0.2, -hl * 0.45, 5, 0.12, 46),
       s(-hw * 1.3, 1.9, hl + 4.6 * far, hw * (tall ? 0.3 : 1.0), 0.8, -hl * 0.5, 6, 0.94, 47),
     ];
+    const room = this.closing ? null : this.space; if (room) PHONE_VIEW.forEach(([turn, up], i) => this.fitPool(all[i + 1]!, room, turn, up)); return all;
   }
+  /** Steps the camera back until the whole pool fits in the free part of the screen, then moves the picture there. */
+  private fitPool(s: Shot, room: Room, turn: number, up: number) {
+    const { hw, hl, raise } = this.now, c = this.probe, wide = (room.r - room.l) * this.w > (room.b - room.t) * this.h, a = THREE.MathUtils.degToRad(turn * (wide ? 1.5 : 1)), e = THREE.MathUtils.degToRad(wide ? up * 0.82 : up);
+    const dir = V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)), t = V(0, raise, 0), v = V(); c.fov = s.fov; c.aspect = this.w / this.h; c.updateProjectionMatrix(); let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+    const look = (R: number) => { c.position.copy(t).addScaledVector(dir, R); c.lookAt(t); c.updateMatrixWorld(); x0 = y0 = 9; x1 = y1 = -9; for (const i of [-1, 1]) for (const j of [-1, 1]) { v.set(i * (hw + 0.35), raise, j * (hl + 0.35)).project(c); const x = (v.x + 1) / 2, y = (1 - v.y) / 2; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } };
+    let near = hl + 1.5, far = 60; for (let i = 0; i < 14; i++) { const R = (near + far) / 2; look(R); if (x1 - x0 > (room.r - room.l) * 0.94 || y1 - y0 > (room.b - room.t) * 0.88) near = R; else far = R; } look(far);
+    s.p.copy(c.position); s.t.copy(t); s.x = (x0 + x1 - room.l - room.r) / 2; s.y = (y0 + y1 - room.t - room.b) / 2;
+  }
+  /** Tells the world which part of the screen the building cards leave free. Null: a large screen, where the cards sit beside the pool. */
+  setRoom(room: Room | null) { this.space = room; this.wake(); }
   private pose() {
     const S8 = this.shots(), t = this.timeline, n = S8.length - 1, i = Math.min(n - 1, Math.floor(t)), f = cl(t - i), e = f * f * (3 - 2 * f), A = S8[i]!, B = S8[i + 1]!; const p = A.p.clone().lerp(B.p, e), look = A.t.clone().lerp(B.t, e); if (i === 0) p.y += Math.sin(e * Math.PI) * 2.6;
     let build = A.build + (B.build - A.build) * (i === 0 ? sm(0.12, 0.9, f) : sm(0.08, 0.92, f)), night = A.night + (B.night - A.night) * sm(0.0, 0.8, f), fov = A.fov + (B.fov - A.fov) * e;
     const o = this.orbit, k = sm(n, n + 0.75, t); this.free = k;
     if (k > 0) {
       const { hw, hl, raise } = this.now, asp = this.w / this.h, wide = asp > 1.1, el = wide ? o.e : Math.min(1.25, o.e + 0.16), span = Math.abs(Math.cos(o.a)) * hw * 2 + Math.abs(Math.sin(o.a)) * hl * 2 + 2.2 + this.now.spa * 2, R = wide ? Math.max(hl * 1.45 + 3.2, hw * 2 + 5) * o.d * (1.12 + this.now.spa * 0.16) : Math.max(span / (0.768 * asp), hl * 2.2 + 6) * o.d, ce = Math.cos(el), q = V(-Math.sin(o.a) * ce * R, Math.sin(el) * R + raise, Math.cos(o.a) * ce * R), tgt = V(-this.now.spa * (wide ? 1.1 : 0.9), raise * 0.6 - 0.1, this.now.spa * 0.4); q.x += tgt.x; q.z += tgt.z;
-      if (wide) { const right = V().crossVectors(tgt.clone().sub(q), V(0, 1, 0)).normalize(), off = R * 0.2; q.addScaledVector(right, off); tgt.addScaledVector(right, off); }
+      if (wide) { const right = V().crossVectors(tgt.clone().sub(q), V(0, 1, 0)).normalize(), off = R * (this.h <= 500 ? 0.29 : 0.2); // on a phone held sideways the controls cover half of the picture
+        q.addScaledVector(right, off); tgt.addScaledVector(right, off); }
       p.lerp(q, k); look.lerp(tgt, k); fov += (42 - fov) * k; build = 6; night += (this.evening - night) * k;
     }
     this.cur.build = build; this.cur.night = night;
     if (!this.calm && k < 1) { const a = (1 - k) * 0.35; p.x += this.look.x * a; p.y += -this.look.y * a * 0.5; }
     // on a phone the controls cover the lower part, so the picture is moved into the free part above them
-    const asp = this.w / this.h, lift = this.closing ? (asp > 1.1 ? 0.1 : asp > 0.62 ? 0.05 : 0.19) : asp > 1.1 ? 0 : k * 0.25; this.cam.position.copy(p); this.cam.lookAt(look); if (Math.abs(this.cam.fov - fov) > 0.01 || lift !== this.lift) { this.cam.fov = fov; this.lift = lift; if (lift) this.cam.setViewOffset(this.w, this.h, 0, lift * this.h, this.w, this.h); else { this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); } }
+    const asp = this.w / this.h, mix = (a = 0, b = 0) => (a + (b - a) * e) * (1 - k), side = mix(A.x, B.x), lift = this.closing ? (asp > 1.1 ? 0.1 : asp > 0.62 ? 0.05 : 0.19) : mix(A.y, B.y) + (asp > 1.1 ? 0 : k * 0.25); this.cam.position.copy(p); this.cam.lookAt(look); if (Math.abs(this.cam.fov - fov) > 0.01 || lift !== this.lift || side !== this.side) { this.cam.fov = fov; this.lift = lift; this.side = side; if (lift || side) this.cam.setViewOffset(this.w, this.h, side * this.w, lift * this.h, this.w, this.h); else { this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); } }
   }
   private light() {
     const n = this.cur.night, night = sm(0.05, 0.95, n), c = this.garden; S.uNight!.value = G.uNight.value = night;
@@ -257,6 +273,8 @@ export class World {
   /** Compile everything and draw each stage once behind the loading screen, so scrolling never waits. */
   async warm(progress: (k: number) => void) { await this.compile((k) => progress(k * 0.7)); const list = [3, 4.5, 5.5, 8, 6.5, 1.5, 2.5, 0]; const keep = this.timeline; for (let i = 0; i < list.length; i++) { this.timeline = list[i]!; this.step(0.016); this.r.shadowMap.needsUpdate = true; this.render(); progress(0.7 + ((i + 1) / list.length) * 0.3); await new Promise((r) => setTimeout(r, 0)); } this.timeline = keep; this.dirty = true; this.step(0.016); this.render(); }
   /** For tests: what is on screen right now. */
+  /** Where the four corners of the pool are on the screen, in pixels */
+  corners() { const { hw, hl, raise } = this.now; this.cam.updateMatrixWorld(); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const v = V(i! * hw, raise, j! * hl).project(this.cam); return { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h }; }); }
   state() { return { ...this.cur, ...this.now, timeline: this.timeline, fps: this.fps, scale: this.scale, free: this.free, tris: this.r.info.render.triangles, calls: this.r.info.render.calls, ring: this.ring.position.toArray(), orbit: this.orbit.a }; }
   dispose() { this.play(false); this.r.dispose(); }
 }

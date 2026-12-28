@@ -11,7 +11,7 @@ A 3D website for [Waterqo Swimming Pools](https://waterqoswimmingpools.com/), a 
 - **A pool designer.** Choose the type, size, depth, tile, Jacuzzi, water blade and lights, by day or evening. The 3D pool changes in real size, and the page shows pools Waterqo has already built close to that size. Every design has its own link to share.
 - **56 finished pools.** Filter them, open the photos, and start a design from any of them.
 - **A quote form.** It checks the details and writes a ready WhatsApp message or email with the design in it. The visitor presses send. The site stores nothing.
-- **Works for more people.** It has phone and tablet layouts, keyboard support and a calmer version for people who turn off motion. If 3D is not available, it shows photos instead.
+- **Works for more people.** It has layouts for phones (upright and sideways) and tablets, keyboard support and a calmer version for people who turn off motion. If 3D is not available, it shows photos instead.
 
 ![Four of the building steps: digging, steel, tiles and water](docs/build.jpg)
 
@@ -85,7 +85,7 @@ TypeScript, React, Three.js with custom shaders, Vite, Node.js and Express. Test
 
 ## Limits
 
-- Tested only in Chrome on one Windows laptop. Real phones, Safari and Firefox still need a check.
+- Tested in Chrome, Edge and WebKit (the engine in Safari) on one Windows laptop. Real phones, real Safari and Firefox still need a check.
 - The first visit can take about 7 seconds on a basic laptop, because the browser has to prepare the 3D. Later visits are faster.
 - The 3D pool is a picture of an idea, not a building plan. The litres are an estimate.
 

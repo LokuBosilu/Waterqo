@@ -13,6 +13,9 @@ const first = () => { const q = new URLSearchParams(location.search); return q.h
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const to = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
 
+/** Phones, and tablets held upright: the same sizes as in style.css */
+const SIDEWAYS = '(max-height:500px) and (min-aspect-ratio:11/10)', SMALL = '(max-width:760px),(max-aspect-ratio:11/10),' + SIDEWAYS;
+
 export function App({ makeWorld }: { makeWorld: (c: HTMLCanvasElement) => Promise<World | null> }) {
   const canvas = useRef<HTMLCanvasElement>(null), tags = useRef<HTMLDivElement>(null), touched = useRef(false);
   const [world, setWorld] = useState<World | null>(null), [flat, setFlat] = useState(false), [d, setD] = useState<Design>(first), [evening, setEvening] = useState(false), [open, setOpen] = useState<Project | null>(null);
@@ -28,15 +31,20 @@ export function App({ makeWorld }: { makeWorld: (c: HTMLCanvasElement) => Promis
 
   // scroll drives the building work
   useEffect(() => {
-    const steps = [...document.querySelectorAll<HTMLElement>('.step')], hero = document.getElementById('top')!, sec = document.getElementById('design')!, pools = document.getElementById('pools')!, foot = document.getElementById('end')!; let ticking = 0;
+    const steps = [...document.querySelectorAll<HTMLElement>('.step')], hero = document.getElementById('top')!, sec = document.getElementById('design')!, pools = document.getElementById('pools')!, foot = document.getElementById('end')!; let ticking = 0, small = false;
     const run = () => {
       ticking = 0; const y = scrollY, h = innerHeight, marks = [0, ...steps.map((s) => s.offsetTop + s.offsetHeight / 2 - h / 2), sec.offsetTop]; let i = 0; while (i < marks.length - 2 && y > marks[i + 1]!) i++;
       const end = y + h > foot.offsetTop; // the page closes on the finished pool, in the evening
       const t = Math.min(8, i + Math.max(0, (y - marks[i]!) / (marks[i + 1]! - marks[i]!))); const want = t > 7.12; if (world) { if (want !== mine.current) { mine.current = want; world.setDesign(want ? design.current : START); } world.setTimeline(end ? 7 : t, end); world.play((end || y < pools.offsetTop) && !document.hidden); }
-      steps.forEach((s, k) => s.classList.toggle('on', Math.abs(t - (k + 1)) < 0.5)); setSolid(y > hero.offsetHeight * 0.75); const ids = NAV.map((n) => n[0]).filter((n) => document.getElementById(n)!.offsetTop <= y + h * 0.4); setHere(y < hero.offsetHeight * 0.6 ? '' : (ids.at(-1) ?? '')); sessionStorage.setItem('wq-y', String(Math.round(y)));
+      steps.forEach((s, k) => s.classList.toggle('on', Math.abs(t - (k + 1)) < 0.5 && !(small && t > 7.22))); setSolid(y > hero.offsetHeight * 0.75); const ids = NAV.map((n) => n[0]).filter((n) => document.getElementById(n)!.offsetTop <= y + h * 0.4); setHere(y < hero.offsetHeight * 0.6 ? '' : (ids.at(-1) ?? '')); sessionStorage.setItem('wq-y', String(Math.round(y)));
     };
-    const on = () => { if (!ticking) ticking = requestAnimationFrame(run); }, size = () => { world?.resize(document.documentElement.clientWidth, innerHeight); on(); };
-    size(); addEventListener('scroll', on, { passive: true }); addEventListener('resize', size); document.addEventListener('visibilitychange', on); return () => { cancelAnimationFrame(ticking); removeEventListener('scroll', on); removeEventListener('resize', size); document.removeEventListener('visibilitychange', on); };
+    const on = () => { if (!ticking) ticking = requestAnimationFrame(run); }, size = () => {
+      const w = document.documentElement.clientWidth, h = innerHeight; world?.resize(w, h); small = matchMedia(SMALL).matches;
+      // on phones and upright tablets the cards stay in one place, and the pool is framed in what is left of the screen
+      if (!small) world?.setRoom(null); else { const top = document.querySelector('header')!.offsetHeight, c = steps.map((s) => s.firstElementChild!.getBoundingClientRect()), beside = matchMedia(SIDEWAYS).matches; world?.setRoom(beside ? { l: Math.max(...c.map((r) => r.right)) / w, t: top / h, r: 1, b: 1 } : { l: 0, t: top / h, r: 1, b: Math.min(...c.map((r) => r.top)) / h }); }
+      on();
+    };
+    size(); document.fonts.ready.then(size); addEventListener('scroll', on, { passive: true }); addEventListener('resize', size); document.addEventListener('visibilitychange', on); return () => { cancelAnimationFrame(ticking); removeEventListener('scroll', on); removeEventListener('resize', size); document.removeEventListener('visibilitychange', on); };
   }, [world]);
   // hands in the water
   useEffect(() => {

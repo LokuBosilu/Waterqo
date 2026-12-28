@@ -42,7 +42,7 @@ export function Designer({ d, set, world, evening, setEvening, onOpen, onQuote, 
           </>}
         </div>
         <div className="sum">
-          <p aria-live="polite"><b>{d.l} × {d.w} ft {KINDS[d.kind].name.toLowerCase()} pool</b><br />{TILES[d.tile].name}, about {litres(d).toLocaleString('en-US')} litres of water</p>
+          <p aria-live="polite"><b>{d.l} × {d.w} ft {KINDS[d.kind].name.toLowerCase()} pool</b><br /><span className="more">{TILES[d.tile].name}, about {litres(d).toLocaleString('en-US')} litres of water</span></p>
           <div className="near"><p>Built by Waterqo, close to this:</p><ul>{near.map((p) => <li key={p.id}><button type="button" onClick={() => onOpen(p)}><img src={`/img/p/${p.photos[0]!.id}-s.webp`} alt="" loading="lazy" width="72" height="54" /><span>{p.place.split(',')[0]}<small>{p.l} × {p.w} ft</small></span></button></li>)}</ul></div>
           <div className="go"><button type="button" className="btn" onClick={onQuote}>Get a quote for this pool</button><button type="button" className="link" onClick={copy}>Copy link</button><span role="status" className="copied">{copied}</span></div>
         </div>
